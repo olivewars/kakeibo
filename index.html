@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kakeibo — Japon Para Tutma Defteri</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #f7f5f0;
+    --card: #ffffff;
+    --ink: #2d2d2d;
+    --muted: #6b6b6b;
+    --accent: #8a6d3b;
+    --accent-hover: #7a5f33;
+    --income: #2e7d32;
+    --expense: #c62828;
+    --saving: #1565c0;
+    --border: #ddd6c8;
+    --shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #23211d;
+      --card: #2c2a25;
+      --ink: #f1eede;
+      --muted: #a8a090;
+      --border: #5d5748;
+      --shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+  }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  header {
+    padding: 1.5rem 1rem 1rem;
+    text-align: center;
+  }
+  header h1 {
+    margin: 0 0 0.25rem;
+    font-size: 1.4rem;
+    letter-spacing: -0.5px;
+    color: var(--accent);
+  }
+  header p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+
+  .container { max-width: 700px; margin: 0 auto; padding: 0 1rem 2rem; }
+
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+    box-shadow: var(--shadow);
+    text-align: center;
+  }
+  .stat .label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.35rem; display: block; }
+  .stat .value { font-size: 1.35rem; font-weight: 700; }
+  .stat.income .value { color: var(--income); }
+  .stat.expense .value { color: var(--expense); }
+  .stat.saving .value { color: var(--saving); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+    box-shadow: var(--shadow);
+  }
+  .card h2 {
+    margin: 0 0 1rem;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--accent);
+  }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.75rem; align-items: end; }
+  @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
+
+  input, select, button {
+    font: inherit;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--ink);
+    border-radius: 8px;
+    padding: 0.55rem 0.8rem;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); }
+  button { cursor: pointer; font-weight: 600; }
+  button.primary {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 0.55rem 1rem;
+  }
+  button.primary:hover { background: var(--accent-hover); }
+  button.secondary { background: transparent; color: var(--ink); }
+  button.secondary:hover { background: var(--border); }
+  button.danger { background: transparent; color: var(--expense); border-color: transparent; font-size: 0.85rem; padding: 0.35rem 0.6rem; }
+  button.danger:hover { background: rgba(198,40,40,0.1); }
+
+  label { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom: 0.25rem; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 0.6rem 0.5rem; text-align: left; border-bottom: 1px solid var(--border); }
+  th { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); color: var(--muted); font-weight: 600; }
+  tr.empty td { text-align: center; color: var(--muted); padding: 1.5rem; }
+
+  .badge { display: inline-block; font-size: 0.7rem; padding: 0.15rem 0.5rem; border-radius: 10px; background: var(--border); color: var(--ink); }
+  .reminder-row { background: rgba(198,40,40,0.08); border-left: 3px solid var(--expense); }
+
+  .section-title { font-size: 1.05rem; margin: 0 0 0.75rem; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; }
+
+  .note { font-size: 0.8rem; color: var(--muted); margin-top: 0.5rem; }
+
+  .hidden { display: none !important; }
+
+  footer { text-align: center; padding: 1.5rem; font-size: 0.8rem; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Kakeibo</h1>
+  <p>Gelirinizi, harcamalarınızı ve birikiminizi takip edin • Düzenli ödemeler otomatik aylık olarak girilir</p>
+</header>
+
+<div class="container">
+
+  <!-- Özet kartları -->
+  <div class="row">
+    <div class="stat income">
+      <span class="label">Toplam Gelir (Bu Ay)</span>
+      <span class="value" id="stat-income">0,00 TL</span>
+    </div>
+    <div class="stat expense">
+      <span class="label">Toplam Harcama (Bu Ay)</span>
+      <span class="value" id="stat-expense">0,00 TL</span>
+    </div>
+    <div class="stat saving">
+      <span class="label">Birikim (Bu Ay)</span>
+      <span class="value" id="stat-saving">0,00 TL</span>
+    </div>
+    <div class="stat">
+      <span class="label">Kalan Bakiye</span>
+      <span class="value" id="stat-balance">0,00 TL</span>
+    </div>
+  </div>
+
+  <!-- İşlem girişi -->
+  <div class="card">
+    <h2>📝 Yeni İşlem Ekle</h2>
+    <div class="form-grid">
+      <div>
+        <label>Miktar (TL)</label>
+        <input type="number" id="inp-amount" step="0.01" min="0" placeholder="0,00">
+      </div>
+      <div>
+        <label>Tarih</label>
+        <input type="date" id="inp-date">
+      </div>
+      <div style="width:100%;">
+        <label>Açıklama</label>
+        <input type="text" id="inp-desc" placeholder="ör. Maaş, Market, Kredi kartı ödemesi">
+      </div>
+      <div style="width:100%;">
+        <label>Tür</label>
+        <select id="inp-type">
+          <option value="income">Gelir</option>
+          <option value="expense">Harcama</option>
+          <option value="saving">Birikim</option>
+        </select>
+      </div>
+      <button class="primary" onclick="addTransaction()">Ekle</button>
+    </div>
+  </div>
+
+  <!-- Rutin ödeme tanımı -->
+  <div class="card">
+    <h2>🔁 Rutin / Otomatik Ödeme Tanımla</h2>
+    <p class="note">Kredi kartı taksidi, kira, abonelik gibi her ay aynı gün ödenen bir işlemi tanımlayın. Seçtiğiniz günden her ay otomatik olarak girilir ve ödeme gününün 1 gün önce hatırlatıcıya düşer.</p>
+    <div class="form-grid">
+      <div style="width:100%;">
+        <label>Ödeme Adı (ör. Kredi Kartı, Kira)</label>
+        <input type="text" id="rp-name" placeholder="ör. Kredi Kartı Taksidi">
+      </div>
+      <div>
+        <label>Miktar (TL)</label>
+        <input type="number" id="rp-amount" step="0.01" min="0" placeholder="0,00">
+      </div>
+      <div>
+        <label>Ayın Kaçıncı Günü?</label>
+        <input type="number" id="rp-day" min="1" max="28" placeholder="1-28">
+      </div>
+      <button class="primary" onclick="addRoutine()">Ödeme Kaydet</button>
+    </div>
+  </div>
+
+  <!-- Hatırlatıcılar -->
+  <div class="card">
+    <h2>⏰ Yaklaşan Ödemeler (1 Gün Önce Hatırlatıcı)</h2>
+    <table id="tbl-reminders">
+      <thead><tr><th>Ödeme</th><th>Tarih</th><th>Miktar</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- İşlem listesi -->
+  <div class="card">
+    <h2>📋 İşlemler</h2>
+    <div style="display:flex; gap:0.5rem; margin-bottom:0.75rem; flex-wrap:wrap;">
+      <label style="margin:0; font-size:0.8rem;">Ay</label>
+      <select id="inp-month" onchange="render()" style="padding:0.5rem; font:inherit;"></select>
+    </div>
+    <table id="tbl-transactions">
+      <thead><tr><th>Tarih</th><th>Açıklama</th><th>Tür</th><th>Miktar</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+</div>
+
+<footer>
+  Kakeibo — verileriniz yalnızca sizin cihazınızda (tarayıcınızın yerel depolamasında) saklanır.
+</footer>
+
+<script>
+const STORE_KEY = 'kakeibo_data_v1';
+let state = { transactions: [], routines: [] };
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) state = JSON.parse(raw);
+  } catch (e) {}
+  if (!state.transactions) state.transactions = [];
+  if (!state.routines) state.routines = [];
+}
+function save() {
+  localStorage.setItem(STORE_KEY, JSON.stringify(state));
+}
+
+function fmtMoney(n) {
+  return Number(n || 0).toFixed(2).replace('.', ',') + ' TL';
+}
+function fmtDate(d) {
+  if (!d) return '';
+  const [y, m, dd] = d.split('-');
+  return `${dd}.${m}.${y}`;
+}
+
+function monthKey(d) {
+  return d ? d.slice(0, 7) : new Date().toISOString().slice(0, 7);
+}
+
+function addTransaction() {
+  const amount = parseFloat(document.getElementById('inp-amount').value.replace(',', '.'));
+  const date = document.getElementById('inp-date').value;
+  const desc = document.getElementById('inp-desc').value.trim();
+  const type = document.getElementById('inp-type').value;
+
+  if (!amount || amount <= 0) { alert('Lütfen geçerli bir miktar girin.'); return; }
+  if (!date) { alert('Lütfen bir tarih seçin.'); return; }
+  if (!desc) { alert('Lütfen bir açıklama girin.'); return; }
+
+  state.transactions.push({
+    id: Date.now().toString(),
+    amount,
+    date,
+    desc,
+    type,
+    routineId: null
+  });
+  save();
+  document.getElementById('inp-amount').value = '';
+  document.getElementById('inp-desc').value = '';
+  render();
+}
+
+function addRoutine() {
+  const name = document.getElementById('rp-name').value.trim();
+  const amount = parseFloat(document.getElementById('rp-amount').value.replace(',', '.'));
+  const day = parseInt(document.getElementById('rp-day').value, 10);
+
+  if (!name) { alert('Lütfen bir ödeme adı girin.'); return; }
+  if (!amount || amount <= 0) { alert('Lütfen geçerli bir miktar girin.'); return; }
+  if (!day || day < 1 || day > 28) { alert('Lütfen 1-28 arasında bir gün seçin.'); return; }
+
+  state.routines.push({
+    id: Date.now().toString(),
+    name,
+    amount,
+    day
+  });
+  save();
+  document.getElementById('rp-name').value = '';
+  document.getElementById('rp-amount').value = '';
+  document.getElementById('rp-day').value = '';
+  render();
+}
+
+function deleteTransaction(id) {
+  if (!confirm('Bu işlemi silmek istediğinize emin misiniz?')) return;
+  state.transactions = state.transactions.filter(t => t.id !== id);
+  save();
+  render();
+}
+
+function deleteRoutine(id) {
+  if (!confirm('Bu rutin ödemeyi silmek istediğinize emin misiniz?')) return;
+  state.routines = state.routines.filter(r => r.id !== id);
+  // Aynı rutinle oluşturulmuş işlemleri de temizle
+  state.transactions = state.transactions.filter(t => t.routineId !== id);
+  save();
+  render();
+}
+
+// Ay seçiciyi doldur
+function buildMonthSelector() {
+  const sel = document.getElementById('inp-month');
+  sel.innerHTML = '';
+  const now = new Date();
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = d.toISOString().slice(0, 7);
+    const label = d.toLocaleDateString('tr-TR', { year: 'numeric', month: 'long' });
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = label;
+    sel.appendChild(opt);
+  }
+  sel.value = new Date().toISOString().slice(0, 7);
+}
+
+// Belirli bir ayın her gününe rutin ödemeleri otomatik ekle (tekrar etmemek için kontrol)
+function applyRoutinesForMonth(month) {
+  const yearMonth = month.slice(0, 7);
+  const already = new Set(state.transactions.filter(t => t.routineId && t.date.startsWith(yearMonth)).map(t => t.routineId));
+
+  state.routines.forEach(r => {
+    if (already.has(r.id)) return;
+    const day = String(r.day).padStart(2, '0');
+    const date = `${yearMonth}-${day}`;
+    // Gün ayda yoksa (ör. 30 Şubat) atla
+    const test = new Date(date);
+    if (test.getMonth() !== parseInt(month.slice(5, 7), 10) - 1) return;
+
+    state.transactions.push({
+      id: Date.now().toString() + '-' + r.id,
+      amount: r.amount,
+      date,
+      desc: `Otomatik: ${r.name}`,
+      type: 'expense',
+      routineId: r.id
+    });
+  });
+}
+
+// Hatırlatıcılar: rutin ödemenin gününden 1 gün önce
+function getReminders() {
+  const now = new Date();
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  const tomorrowStr = tomorrow.toISOString().slice(0, 10);
+
+  return state.routines.filter(r => {
+    // Bu ayın rutin günü yarın mı?
+    const thisMonth = now.toISOString().slice(0, 7);
+    const date = `${thisMonth}-${String(r.day).padStart(2, '0')}`;
+    const test = new Date(date);
+    if (test.getMonth() !== now.getMonth()) return false;
+    return date === tomorrowStr;
+  });
+}
+
+function render() {
+  load(); // yerel depolamadan senkronize
+  const month = document.getElementById('inp-month').value;
+  applyRoutinesForMonth(month);
+
+  // İstatistikler
+  const inc = state.transactions.filter(t => t.type === 'income' && t.date.startsWith(month)).reduce((s, t) => s + t.amount, 0);
+  const exp = state.transactions.filter(t => t.type === 'expense' && t.date.startsWith(month)).reduce((s, t) => s + t.amount, 0);
+  const sav = state.transactions.filter(t => t.type === 'saving' && t.date.startsWith(month)).reduce((s, t) => s + t.amount, 0);
+
+  document.getElementById('stat-income').textContent = fmtMoney(inc);
+  document.getElementById('stat-expense').textContent = fmtMoney(exp);
+  document.getElementById('stat-saving').textContent = fmtMoney(sav);
+  document.getElementById('stat-balance').textContent = fmtMoney(inc - exp - sav);
+
+  // İşlem listesi
+  const tbody = document.querySelector('#tbl-transactions tbody');
+  tbody.innerHTML = '';
+  const items = state.transactions.filter(t => t.date.startsWith(month)).sort((a, b) => b.date.localeCompare(a.date));
+  if (items.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty">Bu ay için işlem yok.</td></tr>';
+  } else {
+    items.forEach(t => {
+      const tr = document.createElement('tr');
+      const typeLabel = t.type === 'income' ? 'Gelir' : t.type === 'expense' ? 'Harcama' : 'Birikim';
+      const typeClass = t.type;
+      tr.innerHTML = `
+        <td>${fmtDate(t.date)}</td>
+        <td>${t.desc}</td>
+        <td><span class="badge ${typeClass}">${typeLabel}</span></td>
+        <td>${fmtMoney(t.type === 'expense' || t.type === 'saving' ? '-' + t.amount : '+' + t.amount)}</td>
+        <td><button class="danger" onclick="deleteTransaction('${t.id}')">Sil</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // Hatırlatıcılar
+  const rbody = document.querySelector('#tbl-reminders tbody');
+  const rems = getReminders();
+  if (rems.length === 0) {
+    rbody.innerHTML = '<tr><td colspan="4" class="empty">Yaklaşan ödeme hatırlatıcısı yok.</td></tr>';
+  } else {
+    rbody.innerHTML = '';
+    rems.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.className = 'reminder-row';
+      tr.innerHTML = `
+        <td><strong>${r.name}</strong></td>
+        <td>${fmtDate(`${new Date().toISOString().slice(0,7)}-${String(r.day).padStart(2,'0')}`)}</td>
+        <td>${fmtMoney(r.amount)}</td>
+        <td><button class="danger" onclick="deleteRoutine('${r.id}')">Tanımlamayı Kaldır</button></td>
+      `;
+      rbody.appendChild(tr);
+    });
+  }
+
+  // Rutin ödeme tablosu (tanımlamalar)
+  // (Ayrı bir tablo yok, hatırlatıcı kartında yönetiliyor)
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  load();
+  buildMonthSelector();
+  render();
+  setInterval(render, 60000); // dakikada bir hatırlatıcıyı yenile
+});
+</script>
+
+</body>
+</html>
