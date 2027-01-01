@@ -1,0 +1,97 @@
+KAKEIBO PROJESİ - PROJE TANIM DOSYASI
+=====================================
+Son güncelleme: 2027-01-01
+
+
+1) PROJE KONUMU
+---------------
+Konum   : C:\Users\cakir\Desktop\rookie iceberg\kakeibo
+Tür     : Flutter (Dart) - Android mobil uygulaması
+GitHub  : https://github.com/olivewars/kakeibo  (hesap: olivewars)
+Uygulama paket adı : com.kakeibo.kakeibo
+Flutter sürümü : 3.24.5 (stable)
+Android target API : 35
+
+Klasör yapısı:
+- lib/main.dart     -> Tüm arayüz (HomePage, ekleme modalları, rutin ödeme, özet tablosu)
+- lib/models.dart   -> TxType (income/expense/saving), Transaction, Routine sınıfları
+- lib/db.dart       -> SQLite (sqflite) veritabanı katmanı: transactions ve routines tabloları
+- assets/anasayfaa.jpeg -> Ana sayfa resmi (Bu Ayın Özeti tablosunu içeren görsel, 740x1600)
+- assets/anasayfa.jpeg  -> Eski görsel (kullanılmıyor)
+- pubspec.yaml      -> Bağımlılıklar: sqflite, path, path_provider, intl
+- proje-tanim.txt   -> Bu dosya
+
+Derlemeler:
+- Release APK : build\app\outputs\flutter-apk\app-release.apk
+- Release AAB : build\app\outputs\bundle\release\app-release.aab (Play Console için)
+- Test cihazı : Pixel_7_API_35 emülatörü (emulator-5554)
+
+
+2) UYGULAMA ÖZELLİKLERİ (Kullanıcının istediği temel özellikler)
+----------------------------------------------------------------
+Kakeibo = Japonların para tutma defteri mantığıyla geliştirilen Türkçe harcama takip uygulaması.
+
+a) Gelir ekleme  : Miktar + açıklama + tarih girilir. (TxType.income)
+b) Harcama ekleme: Miktar + açıklama + tarih girilir. (TxType.expense)
+c) Birikim ekleme: Miktar + açıklama + tarih girilir. (TxType.saving)
+d) Rutin/kredisel ödemeler: Kullanıcı ödeme adı, miktar ve "ayın kaçıncı günü (1-28)" tanımlar.
+   Uygulama açıldığında _ensureRoutinesForCurrentMonth() her rutin için o ayın belirtilen
+   gününe otomatik "Otomatik: <ad>" harcama kaydı oluşturur (aynı gün için tekrar oluşturmaz).
+e) Hatırlatıcı: Rutin ödemenin ayın kaçıncı günü ise, bir önceki gün "Yaklaşan Ödemeler"
+   bölümünde turuncu kart olarak gösterilir (yarın odenecek uyarısı).
+f) Ay seçici: Takvim ikonu ile farklı aya geçilebilir (son 120 ay).
+g) İşlem listesi: Seçili ayın tüm işlemleri; silme butonu var.
+
+Veritabanı (lib/db.dart):
+- transactions: id, type, amount, date (yyyy-MM-dd), desc, routineId
+- routines    : id, name, amount, day
+- Metotlar: insertTransaction, transactionsForMonth, deleteTransaction,
+            insertRoutine, routines, deleteRoutine, totalsForMonth
+
+
+3) ANA SAYFA TASARIMI - ÖZET TABLOSU ENTEGRASYONU (Son değişiklik)
+------------------------------------------------------------------
+Kullanıcı, assets/anasayfaa.jpeg görselinin içindeki "Bu Ayın Özeti" tablosuna
+canlı değerlerin yazılmasını istedi. Daha önce görselin altında ayrıca 4 stat kartı
+(Gelir/Harcama/Birikim/Kalan Bakiye) vardı; bu kartlar KALDIRILDI.
+
+Yeni yöntem: Görsel bir Stack içinde gösterilir; üzerine Positioned + Text ile
+değerler yazılır. Ölçekleme: scale = constraints.maxWidth / 740
+(görselin orijinal genişliği 740 px olduğu için). Böylece her ekran genişliğinde
+değerler doğru konumda kalır.
+
+Yerleşim (görsel koordinatları, 740x1600 taban alınarak):
+- Toplam Gelir    -> left: 150, top: 418, width: 210  (değer: inc, yeşil)
+- Toplam Gider    -> left: 470, top: 418, width: 210  (değer: exp, kırmızı)
+- Kalan Bütçe     -> left: 150, top: 544, width: 210  (değer: _balance, koyu gri)
+- Birikim Hedefi  -> left: 470, top: 544, width: 210  (değer: sav, mavi)
+Font: 22 * scale, bold, ortalanmış; para birimi: NumberFormat.currency(locale: 'tr_TR', symbol: 'TL').
+
+Eşleştirme (kullanıcının istediği):
+- "Toplam Gelir"   <- "Gelir (bu ay)"     (inc)
+- "Toplam Gider"   <- "Harcamalar (bu ay)" (exp)
+- "Kalan Bütçe"    <- "Kalan Bakiye"       (_balance = income - expense - saving)
+- "Birikim Hedefi" <- "Birikim"            (sav)
+
+Not: Görseldeki sarı/yeşil progress bar ve ">" oku şu an statik; istenirse
+birikim hedefine göre doldurulabilir (gelecekteki geliştirme fikri).
+
+
+4) YAPILAN DÜZELTMELER / ÖNEMLİ NOTLAR
+--------------------------------------
+- Türkçe tarih için main() içinde initializeDateFormatting('tr_TR') çağrılıyor.
+- sqflite, `import sqflite as sqflite` ile prefixli import edildi; models.Transaction
+  ile isim çakışmasını önlemek için sqflite.Database tipi kullanıldı.
+- Emülatördeki "NetworkCapability 37 out of range" / com.google.android.gms
+  hataları uygulamaya ait DEĞİL, emülatör Google Play Services kaynaklı gürültüdür.
+- flutter analyze'da kalan hatalar sadece test/widget_test.dart'daki eski MyApp
+  referansından; main.dart temiz derleniyor.
+
+
+5) SIRADAKİ ADIMLAR (yapılacaklar)
+----------------------------------
+- [ ] Değişiklikleri GitHub'a push et (git add . && git commit && git push)
+- [ ] Release AAB'yi Play Console'a yükle (uygulama ikonu / splash / ekran görüntüleri)
+- [ ] (Opsiyonel) İstenirse: özet tablodaki progress bar'ı gerçek verilerle doldur
+- [ ] (Opsiyonel) İstenirse: görseldeki "Faturalarım, Krediler, Birikim, Yatırımlar,
+      Harcama Defteri" ikonlarını tıklanabilir yap

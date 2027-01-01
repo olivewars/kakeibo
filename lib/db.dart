@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
@@ -11,7 +12,7 @@ class AppDatabase {
     final dir = await getApplicationDocumentsDirectory();
     return await sqflite.openDatabase(
       join(dir.path, 'kakeibo.db'),
-      version: 1,
+      version: 2,
       onCreate: (sqflite.Database d, int v) async {
         await d.execute('''
           CREATE TABLE transactions(
@@ -20,7 +21,8 @@ class AppDatabase {
             amount REAL NOT NULL,
             date TEXT NOT NULL,
             desc TEXT NOT NULL,
-            routineId INTEGER
+            routineId INTEGER,
+            category TEXT
           )
         ''');
         await d.execute('''
@@ -31,6 +33,31 @@ class AppDatabase {
             day INTEGER NOT NULL
           )
         ''');
+        await d.execute('''
+          CREATE TABLE investments(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            asset_type TEXT NOT NULL,
+            amount REAL NOT NULL,
+            unit TEXT NOT NULL,
+            date TEXT NOT NULL,
+            note TEXT
+          )
+        ''');
+      },
+      onUpgrade: (sqflite.Database d, int oldV, int newV) async {
+        if (oldV < 2) {
+          await d.execute('ALTER TABLE transactions ADD COLUMN category TEXT');
+          await d.execute('''
+            CREATE TABLE investments(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              asset_type TEXT NOT NULL,
+              amount REAL NOT NULL,
+              unit TEXT NOT NULL,
+              date TEXT NOT NULL,
+              note TEXT
+            )
+          ''');
+        }
       },
     );
   }
@@ -52,9 +79,37 @@ class AppDatabase {
     return maps.map((m) => Transaction.fromMap(m)).toList();
   }
 
+  Future<List<Transaction>> transactionsInRange(DateTime start, DateTime end) async {
+    final d = await db;
+    final f = DateFormat('yyyy-MM-dd');
+    final maps = await d.query(
+      'transactions',
+      where: 'date >= ? AND date <= ?',
+      whereArgs: [f.format(start), f.format(end)],
+      orderBy: 'date DESC, id DESC',
+    );
+    return maps.map((m) => Transaction.fromMap(m)).toList();
+  }
+
   Future<int> deleteTransaction(int id) async {
     final d = await db;
     return await d.delete('transactions', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<int> insertInvestment(Investment inv) async {
+    final d = await db;
+    return await d.insert('investments', inv.toMap());
+  }
+
+  Future<List<Investment>> investments() async {
+    final d = await db;
+    final maps = await d.query('investments', orderBy: 'date DESC, id DESC');
+    return maps.map((m) => Investment.fromMap(m)).toList();
+  }
+
+  Future<int> deleteInvestment(int id) async {
+    final d = await db;
+    return await d.delete('investments', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<int> insertRoutine(Routine r) async {
